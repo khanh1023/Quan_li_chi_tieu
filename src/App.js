@@ -1,232 +1,358 @@
+
+import jsPDF from "jspdf";
+import html2canvas from "html2canvas";
 import React, { useState, useEffect } from "react";
 import { Bar, Pie, Line } from "react-chartjs-2";
+import { BarChart2, FileText, Settings, Sun, Moon } from "lucide-react";
+import "./App.css";
 import {
   Chart as ChartJS,
   CategoryScale,
   LinearScale,
   BarElement,
   ArcElement,
-  PointElement,
   LineElement,
+  PointElement,
   Title,
   Tooltip,
-  Legend,
-} from "chart.js";
+  Legend
+} from 'chart.js';
 
+// Đăng ký các element và scale
 ChartJS.register(
   CategoryScale,
   LinearScale,
   BarElement,
   ArcElement,
-  PointElement,
   LineElement,
+  PointElement,
   Title,
   Tooltip,
   Legend
 );
 
 function App() {
-  const [income, setIncome] = useState("");
-  const [amount, setAmount] = useState("");
-  const [category, setCategory] = useState("Ăn uống");
-  const [date, setDate] = useState("");
-  const [expenses, setExpenses] = useState([]);
+  const [activeTab, setActiveTab] = useState("Thống kê");
+  const [darkMode, setDarkMode] = useState(false);
 
-  // Load dữ liệu từ localStorage
-  useEffect(() => {
-    const savedExpenses = JSON.parse(localStorage.getItem("expenses")) || [];
-    setExpenses(savedExpenses);
-    const savedIncome = localStorage.getItem("income") || "";
-    setIncome(savedIncome);
-  }, []);
+  const [incomeData, setIncomeData] = useState(() => JSON.parse(localStorage.getItem("incomeData")) || {});
+  const [expensesData, setExpensesData] = useState(() => JSON.parse(localStorage.getItem("expensesData")) || {});
+  const [budgets, setBudgets] = useState(() => JSON.parse(localStorage.getItem("budgets")) || {});
 
-  // Lưu dữ liệu vào localStorage
-  useEffect(() => {
-    localStorage.setItem("expenses", JSON.stringify(expenses));
-    localStorage.setItem("income", income);
-  }, [expenses, income]);
+  const [chatHistory, setChatHistory] = useState(() => JSON.parse(localStorage.getItem("chatHistory")) || []);
+  const [userInput, setUserInput] = useState("");
+  const [isChatVisible, setIsChatVisible] = useState(true);
+  const [chatPosition, setChatPosition] = useState(() => JSON.parse(localStorage.getItem("chatPosition")) || { bottom: "20px", right: "20px" });
 
-  // Thêm chi tiêu mới
-  const addExpense = () => {
-    if (!amount || !category || !date) return;
-    setExpenses([...expenses, { amount: parseFloat(amount), category, date }]);
-    setAmount("");
-    setDate("");
-  };
+  const today = new Date().toISOString().split("T")[0];
+  const currentMonth = today.slice(0, 7);
+  const [selectedMonth, setSelectedMonth] = useState(currentMonth);
+  const [newCategory, setNewCategory] = useState("");
+  const [newAmount, setNewAmount] = useState("");
+  const [newDate, setNewDate] = useState(today);
+  const [newNote, setNewNote] = useState("");
+  const [editIndex, setEditIndex] = useState(null);
+  const [filterText, setFilterText] = useState("");
+  const [sortOrder, setSortOrder] = useState("desc");
 
-  // Tổng chi tiêu hiện tại
-  const totalExpense = expenses.reduce((sum, e) => sum + e.amount, 0);
+  const categories = ["Ăn uống", "Đi lại", "Giải trí", "Học tập", "Khác"];
 
-  // Tổng chi tiêu theo danh mục
-  const categoryTotals = {};
-  expenses.forEach((e) => {
-    categoryTotals[e.category] = (categoryTotals[e.category] || 0) + e.amount;
-  });
+  // Sync localStorage
+  useEffect(() => { localStorage.setItem("incomeData", JSON.stringify(incomeData)); }, [incomeData]);
+  useEffect(() => { localStorage.setItem("expensesData", JSON.stringify(expensesData)); }, [expensesData]);
+  useEffect(() => { localStorage.setItem("budgets", JSON.stringify(budgets)); }, [budgets]);
+  useEffect(() => { localStorage.setItem("chatHistory", JSON.stringify(chatHistory)); }, [chatHistory]);
+  useEffect(() => { localStorage.setItem("chatPosition", JSON.stringify(chatPosition)); }, [chatPosition]);
 
-  // Pie chart dữ liệu
-  const pieData = {
-    labels: Object.keys(categoryTotals),
-    datasets: [
-      {
-        data: Object.values(categoryTotals),
-        backgroundColor: ["#FF6384", "#36A2EB", "#FFCE56", "#8BC34A", "#FF9800"],
-        borderColor: "#fff",
-        borderWidth: 2
-      },
-    ],
-  };
+  const income = incomeData[selectedMonth] || 0;
+  const expenses = expensesData[selectedMonth] || [];
+  const totalExpense = expenses.reduce((acc, e) => acc + e.amount, 0);
+  const highestExpense = expenses.length ? expenses.reduce((a,b)=>a.amount>b.amount?a:b) : null;
 
-  // Bar chart dữ liệu
+  const filteredExpenses = expenses
+    .filter(e => e.category.toLowerCase().includes(filterText.toLowerCase()))
+    .sort((a,b)=> sortOrder==="desc"?b.amount-a.amount:a.amount-b.amount);
+
+  // Chart data
   const barData = {
-    labels: ["Thu nhập", "Chi tiêu"],
-    datasets: [
-      {
-        label: "Số tiền (VND)",
-        data: [income || 0, totalExpense],
-        backgroundColor: ["#4CAF50", "#F44336"],
-      },
-    ],
+    labels: filteredExpenses.map(e=>e.category),
+    datasets:[{
+      label:"Chi tiêu",
+      data:filteredExpenses.map(e=>e.amount),
+      backgroundColor: filteredExpenses.map(e=>highestExpense && e.category===highestExpense.category ? "#e74c3c" : "#3498db")
+    }]
   };
-
-  // Dự báo chi tiêu theo tuần
-  const daysWithExpense =
-    expenses.length > 0
-      ? Math.max(...expenses.map((e) => new Date(e.date).getDate()))
-      : 1;
-  const avgDailyExpense = totalExpense / daysWithExpense;
-  const predictedExpense = avgDailyExpense * 30;
-
-  // Tổng hợp chi tiêu theo tháng
-  const monthlyTotals = {};
-  expenses.forEach((e) => {
-    const month = new Date(e.date).toLocaleString("default", { month: "short", year: "numeric" });
-    monthlyTotals[month] = (monthlyTotals[month] || 0) + e.amount;
-  });
-
+  const pieData = {
+    labels: filteredExpenses.map(e=>e.category),
+    datasets:[{ data:filteredExpenses.map(e=>e.amount), backgroundColor:["#ff7675","#74b9ff","#ffeaa7","#55efc4","#a29bfe","#fd79a8"] }]
+  };
   const lineData = {
-    labels: Object.keys(monthlyTotals),
-    datasets: [
-      {
-        label: "Chi tiêu theo tháng",
-        data: Object.values(monthlyTotals),
-        borderColor: "#FF5733",
-        backgroundColor: "#FFCDD2",
-        fill: true,
-        tension: 0.4
-      },
-    ],
+    labels: Object.keys(incomeData).sort(),
+    datasets:[
+      { label:"Thu nhập", data:Object.keys(incomeData).sort().map(m=>incomeData[m]), borderColor:"#2ecc71", fill:false },
+      { label:"Chi tiêu", data:Object.keys(expensesData).sort().map(m=>(expensesData[m]||[]).reduce((a,e)=>a+e.amount,0)), borderColor:"#e74c3c", fill:false }
+    ]
   };
 
-  const savingsSuggestion = income - totalExpense > 0 ? income - totalExpense : 0;
+  // --- Expense functions ---
+  const handleAddExpense = () => {
+    if(!newCategory || !newAmount || Number(newAmount)<=0) return;
+    const newExpense = {category:newCategory, amount:Number(newAmount), date:newDate, note:newNote};
+    const updatedExpenses = [...expenses,newExpense];
+    setExpensesData({...expensesData,[selectedMonth]:updatedExpenses});
+    setNewCategory(""); setNewAmount(""); setNewDate(today); setNewNote("");
+    if(budgets[newCategory] && updatedExpenses.filter(e=>e.category===newCategory).reduce((a,e)=>a+e.amount,0) > budgets[newCategory]){
+      alert(`Bạn đã vượt ngân sách của danh mục ${newCategory}!`);
+    }
+  };
+  const handleDeleteExpense = (index) => {
+    if(window.confirm("Bạn có chắc muốn xoá khoản chi tiêu này?")){
+      const updated = expenses.filter((_,i)=>i!==index);
+      setExpensesData({...expensesData,[selectedMonth]:updated});
+    }
+  };
+  const handleSaveEdit = (index)=>{
+    if(!newCategory || !newAmount || Number(newAmount)<=0) return;
+    const updated = [...expenses];
+    updated[index] = {category:newCategory, amount:Number(newAmount), date:newDate, note:newNote};
+    setExpensesData({...expensesData,[selectedMonth]:updated});
+    setEditIndex(null); setNewCategory(""); setNewAmount(""); setNewDate(today); setNewNote("");
+  };
+
+  // --- Chat AI ---
+  const handleSend = () => {
+    if(!userInput) return;
+    setChatHistory([...chatHistory, {user:true,text:userInput}]);
+    const text = userInput.toLowerCase();
+    let botReply = "Mình chưa hiểu, bạn thử hỏi khác nhé.";
+    const moneyLeft = income - totalExpense;
+    const predictedExpense = totalExpense * 1.1;
+
+    if(text.includes("tiết kiệm")) botReply = moneyLeft>0?`Bạn có thể để dành ${moneyLeft} VND trong tháng này.`:"Chi tiêu vượt thu nhập.";
+    else if(text.includes("dự báo")) botReply = predictedExpense>income?"Chi tiêu sẽ vượt thu nhập nếu tiếp tục như hiện tại.":"Chi tiêu vẫn trong mức an toàn.";
+    else if(text.includes("đầu tư")) botReply = moneyLeft>0?"Có thể đầu tư 50% số dư tiết kiệm vào quỹ an toàn.":"Hiện tại không có dư để đầu tư.";
+    else if(text.includes("chi tiêu")) botReply = filteredExpenses.length?`Danh mục chi tiêu lớn nhất: ${highestExpense.category} (${highestExpense.amount} VND)`:"Chưa nhập chi tiêu nào.";
+    else if(text.includes("chi lớn")){
+      const bigExpenses = filteredExpenses.filter(e=>e.amount>income*0.2);
+      botReply = bigExpenses.length?`Các khoản chi lớn: ${bigExpenses.map(e=>`${e.category} (${e.amount} VND)`).join(", ")}`:"Hiện chưa có khoản chi lớn.";
+    } else if(text.includes("gợi ý")){
+      const suggestedSavings = Math.max(Math.round(income*0.2),0);
+      botReply = `Bạn nên để dành ít nhất 20% thu nhập (${suggestedSavings} VND) nếu có thể.`;
+    }
+
+    setChatHistory(prev=>[...prev,{user:false,text:botReply}]);
+    setUserInput("");
+  };
+
+  // --- Export ---
+  const exportPDF = async () => {
+    const input = document.getElementById("report-section");
+    const canvas = await html2canvas(input);
+    const imgData = canvas.toDataURL("image/png");
+    const doc = new jsPDF();
+    doc.text(`BÁO CÁO THÁNG ${selectedMonth}`,20,20);
+    doc.addImage(imgData,"PNG",15,40,180,100);
+    doc.save(`bao_cao_${selectedMonth}.pdf`);
+  };
+  const exportCSV = () => {
+    const rows=[["Danh mục","Số tiền","Ngày","Ghi chú"]];
+    expenses.forEach(e=>rows.push([e.category,e.amount,e.date,e.note]));
+    const csvContent = "data:text/csv;charset=utf-8," + rows.map(e=>e.join(",")).join("\n");
+    const link=document.createElement("a");
+    link.setAttribute("href", encodeURI(csvContent));
+    link.setAttribute("download", `chi_tieu_${selectedMonth}.csv`);
+    document.body.appendChild(link); link.click(); document.body.removeChild(link);
+  };
+
+  // --- Render Content ---
+  const renderContent = () => {
+    switch(activeTab){
+      case "Thống kê": return (
+        <div className="fadeIn">
+          {/* Stats, Add expense */}
+          <div className="card">
+            <h2>Thống kê tài chính</h2>
+            <button onClick={()=>setDarkMode(prev=>!prev)}>{darkMode?<Sun size={18}/>:<Moon size={18}/>} {darkMode?"Light mode":"Dark mode"}</button>
+            <h3>Thu nhập: {income} VND</h3>
+            <button onClick={()=>{
+              const value=Number(prompt("Nhập thu nhập tháng này:"));
+              if(value>=0) setIncomeData({...incomeData,[selectedMonth]:value});
+            }}>Cập nhật thu nhập</button>
+
+            <div style={{margin:"10px 0"}}>
+              <label>Chọn tháng: </label>
+              <input type="month" value={selectedMonth} onChange={e=>setSelectedMonth(e.target.value)} />
+            </div>
+
+            <h3>Tổng chi tiêu: {totalExpense} VND</h3>
+            <h4>Tỷ lệ tiết kiệm: {income?Math.round((income-totalExpense)/income*100):0}%</h4>
+          </div>
+
+          <div className="card">
+            <h4>Thêm chi tiêu</h4>
+            <div style={{display:"flex", gap:"10px", flexWrap:"wrap"}}>
+              <select value={newCategory} onChange={e=>setNewCategory(e.target.value)}>
+                <option value="">Chọn danh mục</option>
+                {categories.map(c=><option key={c} value={c}>{c}</option>)}
+              </select>
+              <input type="number" placeholder="Số tiền" value={newAmount} onChange={e=>setNewAmount(e.target.value)} />
+              <input type="date" value={newDate} onChange={e=>setNewDate(e.target.value)} />
+              <input type="text" placeholder="Ghi chú" value={newNote} onChange={e=>setNewNote(e.target.value)} />
+              <button onClick={handleAddExpense}>Thêm</button>
+            </div>
+
+            <div style={{display:"flex", gap:"10px", margin:"10px 0"}}>
+              <input placeholder="Tìm danh mục..." value={filterText} onChange={e=>setFilterText(e.target.value)} />
+              <button onClick={()=>setSortOrder(prev=>prev==="desc"?"asc":"desc")}>Sắp xếp: {sortOrder==="desc"?"⬇️":"⬆️"}</button>
+            </div>
+
+            <ul style={{listStyle:"none", padding:0}}>
+              {filteredExpenses.map((e,idx)=>(
+                <li key={idx} className="expense-item">
+                  {editIndex===idx ? (
+                    <>
+                      <select value={newCategory} onChange={ev=>setNewCategory(ev.target.value)}>
+                        {categories.map(c=><option key={c} value={c}>{c}</option>)}
+                      </select>
+                      <input type="number" value={newAmount} onChange={ev=>setNewAmount(ev.target.value)} />
+                      <input type="text" value={newNote} placeholder="Ghi chú" onChange={ev=>setNewNote(ev.target.value)} />
+                      <button onClick={()=>handleSaveEdit(idx)}>Lưu</button>
+                      <button onClick={()=>setEditIndex(null)}>Hủy</button>
+                    </>
+                  ) : (
+                    <>
+                      <span>{e.category}: {e.amount} VND — <i>{e.date}</i> — {e.note}</span>
+                      <div style={{display:"flex", gap:"5px"}}>
+                        <button onClick={()=>{setEditIndex(idx); setNewCategory(e.category); setNewAmount(e.amount); setNewNote(e.note);}}>✏️</button>
+                        <button onClick={()=>handleDeleteExpense(idx)}>❌</button>
+                      </div>
+                    </>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <div style={{display:"flex", flexWrap:"wrap", gap:"20px"}}>
+            <div className="card" style={{flex:"1 1 400px"}}><h4>Biểu đồ cột</h4><Bar data={barData} /></div>
+            <div className="card" style={{flex:"1 1 300px"}}><h4>Biểu đồ tròn</h4><Pie data={pieData} /></div>
+            <div className="card" style={{flex:"1 1 500px"}}><h4>Lịch sử thu/chi</h4><Line data={lineData} /></div>
+          </div>
+        </div>
+      );
+
+      case "Báo cáo": return (
+        <div id="report-section" className="fadeIn card">
+          <h2>Báo cáo tháng {selectedMonth}</h2>
+          <p>Thu nhập: <b>{income} VND</b></p>
+          <p>Chi tiêu: <b>{totalExpense} VND</b></p>
+          <p>Số dư: <b>{income-totalExpense} VND</b></p>
+          <h4>Tỷ lệ tiết kiệm: {income?Math.round((income-totalExpense)/income*100):0}%</h4>
+          <button onClick={exportPDF}>📄 Xuất PDF</button>
+          <button onClick={exportCSV} style={{marginLeft:"10px"}}>📊 Xuất CSV</button>
+        </div>
+      );
+
+      case "Cài đặt": return (
+        <div className="fadeIn card">
+          <h2>Cài đặt</h2>
+          <h4>Ngân sách danh mục</h4>
+          {categories.map(c=>(
+            <div key={c} style={{marginBottom:"8px"}}>
+              <label>{c}: </label>
+              <input type="number" value={budgets[c]||""} placeholder="Nhập ngân sách" onChange={e=>setBudgets({...budgets,[c]:Number(e.target.value)})} />
+            </div>
+          ))}
+          <button onClick={()=>{if(window.confirm("Bạn có chắc muốn xoá toàn bộ dữ liệu?")){ setIncomeData({}); setExpensesData({}); setBudgets({}); localStorage.clear(); }}}>🚨 Xoá tất cả dữ liệu</button>
+        </div>
+      );
+
+      default: return null;
+    }
+  };
 
   return (
-    <div style={{ maxWidth: "800px", margin: "20px auto", fontFamily: "Arial, sans-serif", padding: "10px" }}>
-      <h1>Trợ lý tài chính cá nhân (Cấp 1 → 3 nâng cấp UI)</h1>
-
-      {/* Nhập thu nhập */}
-      <div>
-        <h3>Nhập thu nhập tháng</h3>
-        <input
-          type="number"
-          value={income}
-          placeholder="Thu nhập"
-          onChange={(e) => setIncome(e.target.value)}
-        />
+    <div className={`App ${darkMode?"dark-mode":""}`} style={{display:"flex", minHeight:"100vh", fontFamily:"sans-serif"}}>
+      {/* Sidebar */}
+      <div style={{width:"220px", background:"#2c3e50", color:"#fff", padding:"20px", display:"flex", flexDirection:"column", gap:"15px"}}>
+        <h2 style={{marginBottom:"30px"}}>Danh mục</h2>
+        {[{label:"Thống kê", icon:<BarChart2 size={18}/>},{label:"Báo cáo", icon:<FileText size={18}/>},{label:"Cài đặt", icon:<Settings size={18}/> }].map(tab=>(
+          <button key={tab.label} className={`sidebar-btn ${activeTab===tab.label?"active":""}`} onClick={()=>setActiveTab(tab.label)}>{tab.icon} {tab.label}</button>
+        ))}
       </div>
 
-      <hr />
-
-      {/* Nhập chi tiêu */}
-      <div>
-        <h3>Thêm chi tiêu</h3>
-        <input
-          type="number"
-          value={amount}
-          placeholder="Số tiền"
-          onChange={(e) => setAmount(e.target.value)}
-        />
-        <select value={category} onChange={(e) => setCategory(e.target.value)}>
-          <option>Ăn uống</option>
-          <option>Đi lại</option>
-          <option>Giải trí</option>
-          <option>Khác</option>
-        </select>
-        <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
-        <button onClick={addExpense}>Thêm</button>
+      {/* Main Content */}
+      <div style={{flex:1, padding:"30px"}}>
+        {renderContent()}
       </div>
 
-      <hr />
+      {/* Chat Bot */}
+      {isChatVisible && (
+        <div
+          id="chat-bot"
+          style={{
+            position: "fixed",
+            left: chatPosition.left || "auto",
+            top: chatPosition.top || "auto",
+            bottom: chatPosition.bottom || "20px",
+            right: chatPosition.right || "20px",
+            width: "300px",
+            background: darkMode ? "#333" : "#f1f1f1",
+            color: darkMode ? "#fff" : "#000",
+            padding: "10px",
+            borderRadius: "12px",
+            boxShadow: "0 4px 10px rgba(0,0,0,0.2)",
+            display: "flex",
+            flexDirection: "column",
+            cursor: "move",
+            zIndex: 9999
+          }}
+          onMouseDown={(e)=>{
+            const chat = e.currentTarget;
+            const offsetX = e.clientX - chat.getBoundingClientRect().left;
+            const offsetY = e.clientY - chat.getBoundingClientRect().top;
 
-      {/* Tiền dư hiện tại */}
-      <div style={{ fontSize: "18px", margin: "10px 0" }}>
-        <strong>Dư hiện tại: </strong>
-        <span style={{ color: income - totalExpense >= 0 ? "green" : "red" }}>
-          {income - totalExpense} VND
-        </span>
-      </div>
+            const onMouseMove = (eMove)=>{
+              chat.style.left = eMove.clientX - offsetX + "px";
+              chat.style.top = eMove.clientY - offsetY + "px";
+              chat.style.bottom = "auto";
+              chat.style.right = "auto";
+            };
 
-      {/* Bảng chi tiêu */}
-      <h3>Danh sách chi tiêu</h3>
-      <table border="1" cellPadding="5" style={{ width: "100%", textAlign: "left" }}>
-        <thead>
-          <tr>
-            <th>Ngày</th>
-            <th>Danh mục</th>
-            <th>Số tiền (VND)</th>
-          </tr>
-        </thead>
-        <tbody>
-          {expenses.map((e, i) => {
-            let bgColor = "";
-            if (e.category === "Ăn uống") bgColor = "#FFEBEE";
-            else if (e.category === "Đi lại") bgColor = "#E3F2FD";
-            else if (e.category === "Giải trí") bgColor = "#FFF3E0";
-            else bgColor = "#E8F5E9";
+            const onMouseUp = ()=>{
+              setChatPosition({ left: chat.style.left, top: chat.style.top });
+              window.removeEventListener("mousemove", onMouseMove);
+              window.removeEventListener("mouseup", onMouseUp);
+            };
 
-            return (
-              <tr key={i} style={{ backgroundColor: bgColor }}>
-                <td>{e.date}</td>
-                <td>{e.category}</td>
-                <td>{e.amount}</td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
+            window.addEventListener("mousemove", onMouseMove);
+            window.addEventListener("mouseup", onMouseUp);
+          }}
+        >
+          {/* Header */}
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "8px" }}>
+            <b>Chat Bot</b>
+            <button onClick={()=>setIsChatVisible(false)} style={{ background: "transparent", border: "none", color: darkMode ? "#fff" : "#000", cursor: "pointer", fontSize: "16px" }}>✖</button>
+          </div>
 
-      <hr />
+          {/* Chat content */}
+          <div style={{ maxHeight: "200px", overflowY: "auto", display: "flex", flexDirection: "column", marginBottom: "10px" }}>
+            {chatHistory.map((msg, idx)=>(
+              <div key={idx} className={`chat-bubble ${msg.user ? "user-bubble" : "bot-bubble"}`}>{msg.text}</div>
+            ))}
+          </div>
 
-      {/* Bar chart */}
-      <h3>Biểu đồ tổng quan</h3>
-      <Bar data={barData} />
-
-      {/* Pie chart */}
-      <h3>Phân bố chi tiêu theo danh mục</h3>
-      <Pie data={pieData} />
-
-      {/* Line chart */}
-      <h3>Xu hướng chi tiêu theo tháng</h3>
-      <Line data={lineData} />
-
-      {/* Cảnh báo chi tiêu vượt thu nhập */}
-      {totalExpense > income && (
-        <p style={{ color: "red", backgroundColor: "#FFEBEE", padding: "5px 10px", borderRadius: "5px" }}>
-          ⚠️ Chi tiêu vượt thu nhập!
-        </p>
+          {/* Input */}
+          <div style={{ display: "flex", gap:"5px" }}>
+            <input style={{flex:1}} value={userInput} onChange={e=>setUserInput(e.target.value)} placeholder="Hỏi trợ lý tài chính..." />
+            <button onClick={handleSend}>Gửi</button>
+          </div>
+        </div>
       )}
 
-      {/* Gợi ý tiết kiệm */}
-      {savingsSuggestion > 0 && (
-        <p style={{ color: "green", backgroundColor: "#E8F5E9", padding: "5px 10px", borderRadius: "5px" }}>
-          💰 Gợi ý tiết kiệm: bạn có thể để dành {savingsSuggestion} VND
-        </p>
-      )}
-
-      {/* Dự báo chi tiêu */}
-      {predictedExpense > income && (
-        <p style={{ color: "orange", backgroundColor: "#FFF3E0", padding: "5px 10px", borderRadius: "5px" }}>
-          ⚠️ Dự báo: Nếu chi tiêu tiếp tục như hiện tại, bạn có thể vượt thu nhập trong tháng!
-        </p>
+      {/* Open Chat Button */}
+      {!isChatVisible && (
+        <button onClick={()=>setIsChatVisible(true)} style={{ position:"fixed", bottom:"20px", right:"20px", zIndex:9999, background:"#1abc9c", color:"#fff", borderRadius:"50%", width:"50px", height:"50px", border:"none", cursor:"pointer", boxShadow:"0 4px 10px rgba(0,0,0,0.2)" }}>💬</button>
       )}
     </div>
   );

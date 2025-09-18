@@ -1,38 +1,129 @@
-.App {
-  text-align: center;
+/* App.css */
+
+/* Fade animation */
+.fadeIn {
+  animation: fadeIn 0.4s ease-in;
 }
 
-.App-logo {
-  height: 40vmin;
-  pointer-events: none;
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(5px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .App-logo {
-    animation: App-logo-spin infinite 20s linear;
-  }
+/* Dark mode */
+.dark-mode {
+  background-color: #222;
+  color: #fff;
 }
 
-.App-header {
-  background-color: #282c34;
-  min-height: 100vh;
+/* Sidebar buttons */
+.sidebar-btn {
   display: flex;
-  flex-direction: column;
   align-items: center;
-  justify-content: center;
-  font-size: calc(10px + 2vmin);
-  color: white;
+  gap: 10px;
+  padding: 12px;
+  border: none;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: all 0.3s;
+  font-weight: 500;
+  background: transparent;
+  color: #fff;
 }
 
-.App-link {
-  color: #61dafb;
+.sidebar-btn.active {
+  background: linear-gradient(135deg, #1abc9c, #16a085);
+  box-shadow: 0 4px 8px rgba(0,0,0,0.3);
 }
 
-@keyframes App-logo-spin {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
-  }
+.sidebar-btn:hover {
+  transform: translateY(-2px);
+  opacity: 0.9;
+}
+
+/* Card style */
+.card {
+  background: #fff;
+  border-radius: 12px;
+  padding: 15px;
+  box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+  margin-bottom: 15px;
+}
+
+.dark-mode .card {
+  background: #333;
+  box-shadow: 0 4px 10px rgba(0,0,0,0.4);
+}
+
+/* Input & button */
+input, select, button {
+  border-radius: 8px;
+  padding: 6px 10px;
+  font-size: 14px;
+  outline: none;
+  border: 1px solid #ccc;
+}
+
+button {
+  background: linear-gradient(135deg, #1abc9c, #16a085);
+  color: #fff;
+  border: none;
+  cursor: pointer;
+  transition: all 0.3s;
+}
+
+button:hover {
+  opacity: 0.9;
+  transform: translateY(-2px);
+}
+
+/* Expense list item */
+.expense-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  border-radius: 10px;
+  margin-bottom: 6px;
+  background: #f0f8ff;
+  box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+  transition: all 0.3s;
+}
+
+.expense-item:hover {
+  background: #e0f0ff;
+}
+
+.dark-mode .expense-item {
+  background: #444;
+}
+
+.dark-mode .expense-item:hover {
+  background: #555;
+}
+
+/* Chat bubbles */
+.chat-bubble {
+  padding: 6px 10px;
+  border-radius: 12px;
+  margin: 4px 0;
+  max-width: 85%;
+  word-break: break-word;
+  box-shadow: 0 2px 6px rgba(0,0,0,0.15);
+}
+
+.user-bubble {
+  background: linear-gradient(135deg, #2ecc71, #27ae60);
+  color: #fff;
+  align-self: flex-end;
+}
+
+.bot-bubble {
+  background: linear-gradient(135deg, #3498db, #2980b9);
+  color: #fff;
+  align-self: flex-start;
+}
+
+.dark-mode .bot-bubble {
+  background: linear-gradient(135deg, #6c5ce7, #341f97);
 }
